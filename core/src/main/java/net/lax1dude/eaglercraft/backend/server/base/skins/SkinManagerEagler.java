@@ -525,6 +525,9 @@ public class SkinManagerEagler<PlayerObject> implements ISkinManagerEagler<Playe
 						}
 					}
 				};
+			} else {
+				player.sendEaglerMessage(createV5Textures(requestId, MissingSkin.forPlayerUUID(targetUUID),
+						MissingCape.MISSING_CAPE));
 			}
 		}
 	}
