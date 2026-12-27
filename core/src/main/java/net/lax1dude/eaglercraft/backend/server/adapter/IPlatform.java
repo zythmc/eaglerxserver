@@ -110,6 +110,13 @@ public interface IPlatform<PlayerObject> {
 
 	boolean isModernPluginChannelNamesOnly();
 
+	/**
+	 * If this is a modern server version the platform has full support for
+	 */
+	default boolean isModernVersionSupported() {
+		return false;
+	}
+
 	int getPlayerTotal();
 
 	int getPlayerMax();

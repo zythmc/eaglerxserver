@@ -562,6 +562,11 @@ public class PlatformPluginBukkit extends JavaPlugin implements IPlatform<Player
 	}
 
 	@Override
+	public boolean isModernVersionSupported() {
+		return paperModern;
+	}
+
+	@Override
 	public int getPlayerTotal() {
 		return getServer().getOnlinePlayers().size();
 	}

@@ -203,11 +203,13 @@ public class EaglerXServer<PlayerObject> implements IEaglerXServerImpl<PlayerObj
 		if (platformType == EnumPlatformType.BUKKIT) {
 			logger().warn("Note: Its highly recommended to install EaglerXServer on BungeeCord or "
 					+ "Velocity instead, you will have a much better experience");
-			logger().warn("Note: If you are not using Spigot (or a derivative like Paper) or a version "
-					+ "above 1.12.2, things probably won't work right");
-			if (platform.isModernPluginChannelNamesOnly()) {
-				logger().error("Detected a modern server version, things probably won't work right, "
-						+ "downgrade to 1.12.2 or below");
+			if (!platform.isModernVersionSupported()) {
+				logger().warn("Note: If you are not using Spigot (or a derivative like Paper) or a version "
+						+ "above 1.12.2, things probably won't work right");
+				if (platform.isModernPluginChannelNamesOnly()) {
+					logger().error("Detected a modern server version, things probably won't work right, "
+							+ "downgrade to 1.12.2 or below, or use Paper 26.2 or newer");
+				}
 			}
 		}
 
