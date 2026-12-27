@@ -177,7 +177,8 @@ public class VanillaInitializer {
 					break;
 				}
 			} else if (connectionState == STATE_STALLING) {
-				if (pktId == 0x40) {
+				// Since 1.20.2 the server stays in the login state until the client acknowledges it
+				if (pktId == (pipelineData.minecraftProtocol >= 764 ? 0x00 : 0x40)) {
 					// S40PacketDisconnect
 					handleKickPacket(ctx, msg);
 				} else {
