@@ -45,6 +45,7 @@ class BukkitPlayer implements IPlatformPlayer<Player> {
 	private static final Method PAPER_SET_VIEW_DISTANCE_SEND;
 	private static final Method PAPER_SET_VIEW_DISTANCE;
 	private static final Method PAPER_GET_CLIENT_BRAND;
+	private static final Method PAPER_GET_PROTOCOL_VERSION;
 
 	static {
 		try {
@@ -80,6 +81,13 @@ class BukkitPlayer implements IPlatformPlayer<Player> {
 			clientBrand = null;
 		}
 		PAPER_GET_CLIENT_BRAND = clientBrand;
+		Method protocolVersion;
+		try {
+			protocolVersion = Player.class.getMethod("getProtocolVersion");
+		} catch (NoSuchMethodException ex) {
+			protocolVersion = null;
+		}
+		PAPER_GET_PROTOCOL_VERSION = protocolVersion;
 	}
 
 	private final PlatformPluginBukkit plugin;
@@ -184,7 +192,17 @@ class BukkitPlayer implements IPlatformPlayer<Player> {
 
 	@Override
 	public int getMinecraftProtocol() {
-		return preJoin != null ? preJoin.protocolVersion : 47; // TODO: how to get protocol?
+		if (PAPER_GET_PROTOCOL_VERSION != null) {
+			try {
+				int protocol = (Integer) PAPER_GET_PROTOCOL_VERSION.invoke(player);
+				if (protocol > 0) {
+					return protocol;
+				}
+			} catch (IllegalAccessException | IllegalArgumentException | InvocationTargetException e) {
+				throw new RuntimeException("Reflection failed!");
+			}
+		}
+		return preJoin != null ? preJoin.protocolVersion : 47; // TODO: how to get protocol on Spigot?
 	}
 
 	@Override

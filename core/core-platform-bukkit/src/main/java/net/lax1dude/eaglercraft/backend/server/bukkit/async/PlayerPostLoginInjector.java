@@ -23,7 +23,9 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
@@ -84,6 +86,7 @@ public class PlayerPostLoginInjector {
 	protected Class<Object> handshakeListenerClass;
 	protected Field handshakeListenerNetManager;
 	protected Field handlerAdded;
+	protected List<Field> handshakeFields;
 
 	protected volatile Class<Object> loginListenerClass;
 	protected Constructor<Object> loginListenerCtor;
@@ -218,6 +221,14 @@ public class PlayerPostLoginInjector {
 			this.handshakeListenerNetManager = handshakeListenerNetManager;
 			this.handlerAdded = ChannelHandlerAdapter.class.getDeclaredField("added");
 			this.handlerAdded.setAccessible(true);
+			this.handshakeFields = new ArrayList<>();
+			for (String name : new String[] { "protocolVersion", "virtualHost" }) {
+				try {
+					this.handshakeFields.add(netManagerClass.getField(name));
+				} catch (NoSuchFieldException ex) {
+					// Only on Paper
+				}
+			}
 			NETMANAGERCLASS_HANDLE.setRelease(this, netManagerClass);
 		} catch (ReflectiveOperationException e) {
 			throw Util.propagateReflectThrowable(e);
@@ -506,6 +517,10 @@ public class PlayerPostLoginInjector {
 										fireEventLoginPostAsync(playerFinal, ctx, (res) -> {
 											try {
 												if (!res.isCancelled()) {
+													// The handshake handler stored these in the proxy
+													for (Field f : handshakeFields) {
+														f.set(ctx.originalNetworkManager, f.get(ctx.proxiedNetworkManager));
+													}
 													handlerAdded.set(ctx.originalNetworkManager, false);
 													ctx.channel.pipeline().replace("packet_handler", "packet_handler",
 															(ChannelHandler) ctx.originalNetworkManager);
