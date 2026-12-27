@@ -103,7 +103,7 @@ public class PipelineLoader {
 				}
 				builder.add((IFramePipelineUpdater) (motd) -> motd.setPlayerList(players));
 			} else {
-				builder.add((IFramePipelineUpdater) (motd) -> motd.getDefaultPlayerList());
+				builder.add((IFramePipelineUpdater) (motd) -> motd.setPlayerList(motd.getDefaultPlayerList()));
 			}
 		}
 		String line = GsonUtil.optString(frame.get("text0"), GsonUtil.optString(frame.get("text"), null));
