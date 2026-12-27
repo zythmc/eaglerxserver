@@ -22,6 +22,8 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.SocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -86,11 +88,16 @@ class BukkitPlayer implements IPlatformPlayer<Player> {
 	volatile BukkitTask confirmTask;
 	Object attachment;
 	private String brandString;
+	private final Object pendingDataLock = new Object();
 	Consumer<Object> closeRedirector;
 	boolean closePending;
 	volatile boolean confirmed;
 	private int pendingViewDistance = -1;
+	private List<PendingData> pendingData = new ArrayList<>();
 	private final PreJoinState preJoin;
+
+	private record PendingData(String channel, byte[] message) {
+	}
 
 	/**
 	 * Handles what the player object can't do until the player has spawned, only used
@@ -126,6 +133,12 @@ class BukkitPlayer implements IPlatformPlayer<Player> {
 		confirmed = true;
 		if (pendingViewDistance != -1) {
 			setViewDistancePaper(pendingViewDistance);
+		}
+		synchronized (pendingDataLock) {
+			for (PendingData data : pendingData) {
+				player.sendPluginMessage(plugin, data.channel, data.message);
+			}
+			pendingData = null;
 		}
 	}
 
@@ -194,6 +207,13 @@ class BukkitPlayer implements IPlatformPlayer<Player> {
 
 	@Override
 	public void sendDataClient(String channel, byte[] message) {
+		synchronized (pendingDataLock) {
+			if (pendingData != null) {
+				// Bukkit silently drops plugin messages if the player has not joined yet
+				pendingData.add(new PendingData(channel, message));
+				return;
+			}
+		}
 		player.sendPluginMessage(plugin, channel, message);
 	}
 
