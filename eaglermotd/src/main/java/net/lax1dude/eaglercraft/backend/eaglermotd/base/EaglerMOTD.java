@@ -17,10 +17,13 @@
 package net.lax1dude.eaglercraft.backend.eaglermotd.base;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import com.google.gson.JsonParseException;
@@ -43,7 +46,7 @@ public class EaglerMOTD<PlayerObject> implements IEaglerMOTDImpl<PlayerObject> {
 
 	public EaglerMOTD(IEaglerMOTDPlatform<PlayerObject> platform) {
 		this.platform = platform;
-		this.activeConnections = new HashSet<>();
+		this.activeConnections = new LinkedHashSet<>();
 	}
 
 	public IEaglerMOTDPlatform<PlayerObject> getPlatform() {
@@ -86,6 +89,20 @@ public class EaglerMOTD<PlayerObject> implements IEaglerMOTDImpl<PlayerObject> {
 		EaglerMOTDConnectionUpdater updater = new EaglerMOTDConnectionUpdater(config, event.getMOTDConnection());
 		if (updater.execute()) {
 			synchronized (activeConnections) {
+				if (config.max_sockets_per_ip > 0) {
+					String address = event.getMOTDConnection().getRealAddress();
+					List<EaglerMOTDConnectionUpdater> sameAddress = new ArrayList<>();
+					for (EaglerMOTDConnectionUpdater c : activeConnections) {
+						if (Objects.equals(c.motd.getRealAddress(), address)) {
+							sameAddress.add(c);
+						}
+					}
+					for (int i = 0, l = sameAddress.size() - config.max_sockets_per_ip; i <= l; ++i) {
+						EaglerMOTDConnectionUpdater c = sameAddress.get(i);
+						activeConnections.remove(c);
+						c.close();
+					}
+				}
 				if (config.max_total_sockets > 0) {
 					while (activeConnections.size() >= config.max_total_sockets) {
 						Iterator<EaglerMOTDConnectionUpdater> itr = activeConnections.iterator();
