@@ -67,7 +67,7 @@ public class WebSocketInitialHandler extends ChannelInboundHandlerAdapter {
 				if (pipelineData.initStall) {
 					return;
 				}
-				if (!pipelineData.processQueryRatelimit(ctx)) {
+				if (!pipelineData.processQueryRatelimit(ctx, WebSocketQueryHandler.isMOTD(msg2.text()))) {
 					pipelineData.initStall = true;
 					return;
 				}

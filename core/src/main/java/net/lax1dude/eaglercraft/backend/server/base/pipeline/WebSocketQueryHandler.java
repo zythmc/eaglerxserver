@@ -93,6 +93,28 @@ public class WebSocketQueryHandler extends ChannelInboundHandlerAdapter
 		this.createdAt = Util.steadyTime();
 	}
 
+	private static String parseAccept(String text) {
+		if (text.length() < 128) {
+			text = text.toLowerCase(Locale.US);
+			if (text.startsWith("accept:")) {
+				text = text.substring(7).trim();
+				if (text.length() > 0) {
+					return text;
+				}
+			}
+		}
+		return null;
+	}
+
+	private static boolean isMOTDType(String accept) {
+		return "motd".equals(accept) || accept.startsWith("motd.");
+	}
+
+	static boolean isMOTD(String text) {
+		String accept = parseAccept(text);
+		return accept != null && isMOTDType(accept);
+	}
+
 	@Override
 	public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
 		try {
@@ -103,21 +125,14 @@ public class WebSocketQueryHandler extends ChannelInboundHandlerAdapter
 				if (!handled) {
 					handled = true;
 					if (msg instanceof TextWebSocketFrame msg2) {
-						String accept = msg2.text();
-						if (accept.length() < 128) {
-							accept = accept.toLowerCase(Locale.US);
-							if (accept.startsWith("accept:")) {
-								accept = accept.substring(7).trim();
-								if (accept.length() > 0) {
-									if ("motd".equals(accept) || accept.startsWith("motd.")) {
-										acceptMOTD(ctx, accept);
-										return;
-									} else {
-										acceptQuery(ctx, accept);
-										return;
-									}
-								}
+						String accept = parseAccept(msg2.text());
+						if (accept != null) {
+							if (isMOTDType(accept)) {
+								acceptMOTD(ctx, accept);
+							} else {
+								acceptQuery(ctx, accept);
 							}
+							return;
 						}
 					}
 					WAITING_PROMISE_HANDLE.setRelease(this, 0);

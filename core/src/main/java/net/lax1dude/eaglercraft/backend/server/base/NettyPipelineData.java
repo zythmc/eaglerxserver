@@ -390,9 +390,9 @@ public class NettyPipelineData extends IIdentifiedConnection.Base
 		return true;
 	}
 
-	public boolean processQueryRatelimit(ChannelHandlerContext ctx) {
+	public boolean processQueryRatelimit(ChannelHandlerContext ctx, boolean motd) {
 		if (rateLimits != null) {
-			EnumRateLimitState state = rateLimits.rateLimitQuery();
+			EnumRateLimitState state = motd ? rateLimits.rateLimitMOTD() : rateLimits.rateLimitQuery();
 			if (!state.isOk()) {
 				switch (state) {
 				case BLOCKED:
