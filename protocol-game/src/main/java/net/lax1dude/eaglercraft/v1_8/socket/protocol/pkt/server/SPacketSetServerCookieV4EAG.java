@@ -35,7 +35,7 @@ public class SPacketSetServerCookieV4EAG implements GameMessagePacket {
 
 	public SPacketSetServerCookieV4EAG(byte[] data, long expires, boolean revokeQuerySupported,
 			boolean saveCookieToDisk) {
-		if (data.length > 255) {
+		if (data != null && data.length > 255) {
 			throw new IllegalArgumentException("Cookie is too large! (Max 255 bytes)");
 		}
 		this.data = data;
@@ -86,7 +86,7 @@ public class SPacketSetServerCookieV4EAG implements GameMessagePacket {
 
 	@Override
 	public int length() {
-		return GamePacketOutputBuffer.getVarLongSize(expires) + 2 + data.length;
+		return GamePacketOutputBuffer.getVarLongSize(expires) + 2 + (data != null ? data.length : 0);
 	}
 
 }
