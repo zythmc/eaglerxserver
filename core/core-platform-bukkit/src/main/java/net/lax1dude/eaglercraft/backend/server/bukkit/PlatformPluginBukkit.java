@@ -139,17 +139,15 @@ public class PlatformPluginBukkit extends JavaPlugin implements IPlatform<Player
 	protected IPlatformComponentHelper componentHelperImpl;
 	protected CommandSender cacheConsoleCommandSenderInstance;
 	protected IPlatformCommandSender<Player> cacheConsoleCommandSenderHandle;
-	protected boolean enableNativeTransport;
+	protected boolean paperModern;
 	protected EventLoopGroup eventLoopGroup;
 	protected PlayerPostLoginInjector postLoginInjector;
 
 	private final ConcurrentMap<Player, BukkitPlayer> playerInstanceMap = (new MapMaker()).initialCapacity(512)
 			.concurrencyLevel(16).makeMap();
 
-	private final Class<? extends Channel> channelClassNIO = NioSocketChannel.class;
-	private final Class<? extends Channel> channelClassEpoll = EpollSocketChannel.class;
-	private final Class<? extends ServerChannel> serverChannelClassNIO = NioServerSocketChannel.class;
-	private final Class<? extends ServerChannel> serverChannelClassEpoll = EpollServerSocketChannel.class;
+	private Class<? extends Channel> channelClass;
+	private Class<? extends ServerChannel> serverChannelClass;
 
 	@Override
 	public void onLoad() {
@@ -164,11 +162,23 @@ public class PlatformPluginBukkit extends JavaPlugin implements IPlatform<Player
 				new TextComponent("Username is already connected to this server!"));
 		cacheConsoleCommandSenderInstance = server.getConsoleSender();
 		cacheConsoleCommandSenderHandle = new BukkitConsole(cacheConsoleCommandSenderInstance);
-		enableNativeTransport = Epoll.isAvailable() && BukkitUnsafe.isEnableNativeTransport(server);
-		eventLoopGroup = BukkitUnsafe.getEventLoopGroup(server, enableNativeTransport);
-		postLoginInjector = new PlayerPostLoginInjector(this);
-		if (enableNativeTransport && !(eventLoopGroup instanceof EpollEventLoopGroup)) {
-			enableNativeTransport = false;
+		paperModern = PaperModernUnsafe.isSupported();
+		if (paperModern) {
+			PaperModernUnsafe.Transport transport = PaperModernUnsafe.getTransport(server);
+			eventLoopGroup = transport.eventLoopGroup;
+			channelClass = transport.channelClass;
+			serverChannelClass = transport.serverChannelClass;
+		} else {
+			boolean enableNativeTransport = Epoll.isAvailable() && BukkitUnsafe.isEnableNativeTransport(server);
+			eventLoopGroup = BukkitUnsafe.getEventLoopGroup(server, enableNativeTransport);
+			postLoginInjector = new PlayerPostLoginInjector(this);
+			if (enableNativeTransport && eventLoopGroup instanceof EpollEventLoopGroup) {
+				channelClass = EpollSocketChannel.class;
+				serverChannelClass = EpollServerSocketChannel.class;
+			} else {
+				channelClass = NioSocketChannel.class;
+				serverChannelClass = NioServerSocketChannel.class;
+			}
 		}
 		Init<Player> init = new InitNonProxying<Player>() {
 
@@ -267,6 +277,9 @@ public class PlatformPluginBukkit extends JavaPlugin implements IPlatform<Player
 		aborted = true; // Will set to false if onEnable completes normally
 		Server server = getServer();
 		server.getPluginManager().registerEvents(new BukkitListener(this), this);
+		if (paperModern) {
+			server.getPluginManager().registerEvents(new PaperModernListener(this), this);
+		}
 		CommandMap cmdMap = BukkitUnsafe.getCommandMap(server);
 		for (IEaglerXServerCommandType<Player> cmd : commandsList) {
 			server.getPluginManager().addPermission(new Permission(cmd.getPermission(), PermissionDefault.OP));
@@ -312,7 +325,7 @@ public class PlatformPluginBukkit extends JavaPlugin implements IPlatform<Player
 			ChannelPipeline pipeline = channel.pipeline();
 
 			Object networkManager = pipeline.get("packet_handler");
-			if (networkManager != null) {
+			if (networkManager != null && postLoginInjector != null) {
 				pipeline.replace("packet_handler", "packet_handler",
 						(ChannelHandler) postLoginInjector.wrapNetworkManager(networkManager, channel));
 			}
@@ -370,7 +383,9 @@ public class PlatformPluginBukkit extends JavaPlugin implements IPlatform<Player
 							BukkitUnsafe.updateRealAddress(ctx.originalNetworkManager(), addr);
 						} else {
 							Object o = channel.pipeline().get("packet_handler");
-							if (o != null) {
+							if (o != null && paperModern) {
+								PaperModernUnsafe.setRealAddress(o, addr);
+							} else if (o != null) {
 								BukkitUnsafe.updateRealAddress(o, addr);
 							}
 						}
@@ -565,11 +580,7 @@ public class PlatformPluginBukkit extends JavaPlugin implements IPlatform<Player
 		if (address instanceof DomainSocketAddress) {
 			throw new UnsupportedOperationException("Unix sockets not supported by this platform!");
 		}
-		if (enableNativeTransport) {
-			return bootstrap.channel(channelClassEpoll);
-		} else {
-			return bootstrap.channel(channelClassNIO);
-		}
+		return bootstrap.channel(channelClass);
 	}
 
 	@Override
@@ -577,11 +588,7 @@ public class PlatformPluginBukkit extends JavaPlugin implements IPlatform<Player
 		if (address instanceof DomainSocketAddress) {
 			throw new UnsupportedOperationException("Unix sockets not supported by this platform!");
 		}
-		if (enableNativeTransport) {
-			return bootstrap.channel(serverChannelClassEpoll);
-		} else {
-			return bootstrap.channel(serverChannelClassNIO);
-		}
+		return bootstrap.channel(serverChannelClass);
 	}
 
 	@Override
@@ -605,23 +612,13 @@ public class PlatformPluginBukkit extends JavaPlugin implements IPlatform<Player
 
 	}
 
-	public void initializePlayer(Player player, Channel channel, IPipelineData pipelineData,
-			Consumer<Object> onComplete) {
-		BukkitLoginData loginData = new BukkitLoginData(pipelineData);
-		loginInitializer.initializeLogin(loginData);
-		if (loginData.eaglerPlayerProperty != (byte) 0 || loginData.texturesPropertyValue != null) {
-			BukkitUnsafe.PropertyInjector injector = BukkitUnsafe.propertyInjector(player);
-			if (loginData.texturesPropertyValue != null) {
-				injector.injectTexturesProperty(loginData.texturesPropertyValue, loginData.texturesPropertySignature);
-				loginData.texturesPropertyValue = null;
-				loginData.texturesPropertySignature = null;
-			}
-			if (loginData.eaglerPlayerProperty != (byte) 0) {
-				injector.injectIsEaglerPlayerProperty(loginData.eaglerPlayerProperty == (byte) 2);
-			}
-			injector.complete();
+	void initializePlayer(Player player, Channel channel, IPipelineData pipelineData,
+			BukkitPlayer.PreJoinState preJoin, Consumer<Object> onComplete) {
+		if (preJoin == null) {
+			// Already done by PaperModernListener otherwise
+			injectLoginData(player, pipelineData);
 		}
-		BukkitPlayer p = new BukkitPlayer(this, player, channel);
+		BukkitPlayer p = new BukkitPlayer(this, player, channel, preJoin);
 		p.closeRedirector = new CloseRedirector();
 		playerInitializer.initializePlayer(new IPlatformPlayerInitializer<IPipelineData, Object, Player>() {
 			@Override
@@ -653,12 +650,22 @@ public class PlatformPluginBukkit extends JavaPlugin implements IPlatform<Player
 					return;
 				}
 				playerInstanceMap.put(player, p);
-				p.confirmTask = getServer().getScheduler().runTaskLaterAsynchronously(PlatformPluginBukkit.this, () -> {
-					p.confirmTask = null;
-					getLogger().warning("Player " + p.getUsername()
-							+ " was initialized, but never fired PlayerJoinEvent, dropping...");
-					dropPlayer(player);
-				}, 100l);
+				if (preJoin == null) {
+					p.confirmTask = getServer().getScheduler().runTaskLaterAsynchronously(PlatformPluginBukkit.this, () -> {
+						p.confirmTask = null;
+						getLogger().warning("Player " + p.getUsername()
+								+ " was initialized, but never fired PlayerJoinEvent, dropping...");
+						dropPlayer(player);
+					}, 100l);
+				} else {
+					// The client can take any amount of time to finish the configuration phase, but
+					// PlayerQuitEvent isn't fired if it disconnects before then
+					channel.closeFuture().addListener((f) -> {
+						if (!p.confirmed) {
+							dropPlayer(player);
+						}
+					});
+				}
 				IEaglerXServerJoinListener<Player> listener = serverJoinListener;
 				if (listener != null) {
 					listener.handlePreConnect(p);
@@ -684,6 +691,23 @@ public class PlatformPluginBukkit extends JavaPlugin implements IPlatform<Player
 		});
 	}
 
+	private void injectLoginData(Player player, IPipelineData pipelineData) {
+		BukkitLoginData loginData = new BukkitLoginData(pipelineData);
+		loginInitializer.initializeLogin(loginData);
+		if (loginData.eaglerPlayerProperty != (byte) 0 || loginData.texturesPropertyValue != null) {
+			BukkitUnsafe.PropertyInjector injector = BukkitUnsafe.propertyInjector(player);
+			if (loginData.texturesPropertyValue != null) {
+				injector.injectTexturesProperty(loginData.texturesPropertyValue, loginData.texturesPropertySignature);
+				loginData.texturesPropertyValue = null;
+				loginData.texturesPropertySignature = null;
+			}
+			if (loginData.eaglerPlayerProperty != (byte) 0) {
+				injector.injectIsEaglerPlayerProperty(loginData.eaglerPlayerProperty == (byte) 2);
+			}
+			injector.complete();
+		}
+	}
+
 	public void confirmPlayer(Player player) {
 		BukkitPlayer p = playerInstanceMap.get(player);
 		if (p != null) {
@@ -691,6 +715,7 @@ public class PlatformPluginBukkit extends JavaPlugin implements IPlatform<Player
 			if (conf != null) {
 				conf.cancel();
 			}
+			p.confirm();
 			IEaglerXServerJoinListener<Player> listener = serverJoinListener;
 			if (listener != null) {
 				listener.handlePostConnect(p, p.getServer());

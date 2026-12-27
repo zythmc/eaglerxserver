@@ -42,6 +42,7 @@ class BukkitPlayer implements IPlatformPlayer<Player> {
 	private static final boolean PAPER_VIEW_DISTANCE_SUPPORT;
 	private static final Method PAPER_SET_VIEW_DISTANCE_SEND;
 	private static final Method PAPER_SET_VIEW_DISTANCE;
+	private static final Method PAPER_GET_CLIENT_BRAND;
 
 	static {
 		try {
@@ -70,6 +71,13 @@ class BukkitPlayer implements IPlatformPlayer<Player> {
 		PAPER_VIEW_DISTANCE_SUPPORT = support;
 		PAPER_SET_VIEW_DISTANCE_SEND = viewDistanceSend;
 		PAPER_SET_VIEW_DISTANCE = viewDistance;
+		Method clientBrand;
+		try {
+			clientBrand = Player.class.getMethod("getClientBrandName");
+		} catch (NoSuchMethodException ex) {
+			clientBrand = null;
+		}
+		PAPER_GET_CLIENT_BRAND = clientBrand;
 	}
 
 	private final PlatformPluginBukkit plugin;
@@ -80,16 +88,45 @@ class BukkitPlayer implements IPlatformPlayer<Player> {
 	private String brandString;
 	Consumer<Object> closeRedirector;
 	boolean closePending;
+	volatile boolean confirmed;
+	private int pendingViewDistance = -1;
+	private final PreJoinState preJoin;
 
-	BukkitPlayer(PlatformPluginBukkit plugin, Player player, Channel channel) {
+	/**
+	 * Handles what the player object can't do until the player has spawned, only used
+	 * on servers with a configuration phase
+	 */
+	static class PreJoinState {
+
+		final Consumer<BaseComponent> disconnect;
+		final SocketAddress address;
+		final int protocolVersion;
+
+		PreJoinState(Consumer<BaseComponent> disconnect, SocketAddress address, int protocolVersion) {
+			this.disconnect = disconnect;
+			this.address = address;
+			this.protocolVersion = protocolVersion;
+		}
+
+	}
+
+	BukkitPlayer(PlatformPluginBukkit plugin, Player player, Channel channel, PreJoinState preJoin) {
 		this.plugin = plugin;
 		this.player = player;
 		this.channel = channel;
 		this.brandString = null;
+		this.preJoin = preJoin;
 	}
 
 	BukkitTask xchgConfirmTask() {
 		return (BukkitTask) CONFIRM_TASK_HANDLE.getAndSetAcquire(this, null);
+	}
+
+	void confirm() {
+		confirmed = true;
+		if (pendingViewDistance != -1) {
+			setViewDistancePaper(pendingViewDistance);
+		}
 	}
 
 	@Override
@@ -123,18 +160,18 @@ class BukkitPlayer implements IPlatformPlayer<Player> {
 		if (closePending) {
 			return false;
 		}
-		Channel c = BukkitUnsafe.getPlayerChannel(player);
-		return c != null && c.isActive();
+		return channel.isActive();
 	}
 
 	@Override
 	public SocketAddress getSocketAddress() {
-		return player.getAddress();
+		SocketAddress address = player.getAddress();
+		return address == null && preJoin != null ? preJoin.address : address;
 	}
 
 	@Override
 	public int getMinecraftProtocol() {
-		return 47; // TODO: how to get protocol?
+		return preJoin != null ? preJoin.protocolVersion : 47; // TODO: how to get protocol?
 	}
 
 	@Override
@@ -144,6 +181,14 @@ class BukkitPlayer implements IPlatformPlayer<Player> {
 
 	@Override
 	public String getMinecraftBrand() {
+		if (brandString == null && PAPER_GET_CLIENT_BRAND != null) {
+			// Usually sent in the configuration phase, where plugin channel listeners don't work
+			try {
+				return (String) PAPER_GET_CLIENT_BRAND.invoke(player);
+			} catch (IllegalAccessException | IllegalArgumentException | InvocationTargetException e) {
+				throw new RuntimeException("Reflection failed!");
+			}
+		}
 		return brandString;
 	}
 
@@ -164,6 +209,10 @@ class BukkitPlayer implements IPlatformPlayer<Player> {
 
 	@Override
 	public void setViewDistancePaper(int distance) {
+		if (preJoin != null && !confirmed) {
+			pendingViewDistance = distance;
+			return;
+		}
 		if (PAPER_SET_VIEW_DISTANCE_SEND != null) {
 			try {
 				PAPER_SET_VIEW_DISTANCE_SEND.invoke(player, distance);
@@ -208,9 +257,7 @@ class BukkitPlayer implements IPlatformPlayer<Player> {
 				return;
 			}
 		}
-		plugin.getScheduler().execute(() -> {
-			player.kickPlayer(kickMessage);
-		});
+		kick(kickMessage);
 	}
 
 	@Override
@@ -222,9 +269,16 @@ class BukkitPlayer implements IPlatformPlayer<Player> {
 				return;
 			}
 		}
-		String msg = ((BaseComponent) kickMessage).toLegacyText();
+		kick(((BaseComponent) kickMessage).toLegacyText());
+	}
+
+	private void kick(String kickMessage) {
 		plugin.getScheduler().execute(() -> {
-			player.kickPlayer(msg);
+			if (preJoin != null && !confirmed) {
+				preJoin.disconnect.accept(new TextComponent(kickMessage));
+			} else {
+				player.kickPlayer(kickMessage);
+			}
 		});
 	}
 

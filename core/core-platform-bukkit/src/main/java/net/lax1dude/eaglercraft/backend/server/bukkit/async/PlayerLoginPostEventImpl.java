@@ -30,16 +30,20 @@ import net.md_5.bungee.api.chat.TextComponent;
 class PlayerLoginPostEventImpl extends PlayerLoginPostEvent implements PlayerLoginPostEvent.NettyUnsafe {
 
 	final PlayerPostLoginInjector.LoginEventContext ctx;
+	final Object preJoinState;
+	private final Channel channel;
 	private final Consumer<PlayerLoginPostEvent> callback;
 	private BaseComponent message;
 	private boolean cancelled = false;
 	private boolean completed = false;
 	private ObjectSet<Object> intents;
 
-	PlayerLoginPostEventImpl(Player player, PlayerPostLoginInjector.LoginEventContext ctx,
-			Consumer<PlayerLoginPostEvent> callback) {
+	PlayerLoginPostEventImpl(Player player, PlayerPostLoginInjector.LoginEventContext ctx, Channel channel,
+			Object preJoinState, Consumer<PlayerLoginPostEvent> callback) {
 		super(player);
 		this.ctx = ctx;
+		this.channel = channel;
+		this.preJoinState = preJoinState;
 		this.callback = callback;
 	}
 
@@ -118,7 +122,7 @@ class PlayerLoginPostEventImpl extends PlayerLoginPostEvent implements PlayerLog
 
 	@Override
 	public Channel getChannel() {
-		return ctx.channel;
+		return channel;
 	}
 
 }

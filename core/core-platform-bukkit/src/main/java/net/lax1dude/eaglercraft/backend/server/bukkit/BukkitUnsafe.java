@@ -32,6 +32,7 @@ import org.bukkit.Server;
 import org.bukkit.command.CommandMap;
 import org.bukkit.entity.Player;
 
+import com.destroystokyo.paper.profile.ProfileProperty;
 import com.google.common.collect.ForwardingList;
 import com.google.common.collect.Multimap;
 import com.mojang.authlib.GameProfile;
@@ -152,6 +153,14 @@ public class BukkitUnsafe {
 	}
 
 	public static String getTexturesProperty(Player player) {
+		if (PaperModernUnsafe.isSupported()) {
+			for (ProfileProperty prop : player.getPlayerProfile().getProperties()) {
+				if ("textures".equals(prop.getName())) {
+					return prop.getValue();
+				}
+			}
+			return null;
+		}
 		if (CLASS_CRAFTPLAYER_HANDLE.getAcquire() == null) {
 			bindCraftPlayer(player);
 		}

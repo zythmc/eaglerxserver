@@ -9,7 +9,19 @@ dependencies {
 	api project(":core:core-platform-bungee-chat")
 	compileOnly project(":stubs")
 	compileOnly(libs.paper.api)
+	compileOnly(libs.adventure.api)
+	compileOnly(libs.adventure.serializer.legacy)
 	compileOnly(libs.bundles.netty.all)
 	compileOnly(libs.pluginannotations)
 	annotationProcessor(libs.pluginannotations)
+}
+
+// Not supported by the annotation processor, ignored by servers older than 1.13
+tasks.named("compileJava") {
+	doLast {
+		File pluginYml = new File(destinationDirectory.get().asFile, "plugin.yml")
+		if (!pluginYml.text.contains("api-version:")) {
+			pluginYml.append("\napi-version: '1.13'\n")
+		}
+	}
 }

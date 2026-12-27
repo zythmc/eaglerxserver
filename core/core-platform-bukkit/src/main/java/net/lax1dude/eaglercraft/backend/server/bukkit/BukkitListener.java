@@ -43,7 +43,10 @@ class BukkitListener implements Listener {
 
 	@EventHandler(priority = EventPriority.LOWEST)
 	public void onPlayerLoginEvent(PlayerLoginEvent evt) {
-		plugin.postLoginInjector.handleLoginEvent(evt);
+		// On modern Paper having this handler is what makes PaperModernUnsafe.getEarlyPlayer work
+		if (plugin.postLoginInjector != null) {
+			plugin.postLoginInjector.handleLoginEvent(evt);
+		}
 	}
 
 	@EventHandler(priority = EventPriority.LOW)
@@ -52,23 +55,30 @@ class BukkitListener implements Listener {
 		PlayerPostLoginInjector.LoginEventContext ctx = channel.attr(PlayerPostLoginInjector.attr).get();
 		IPipelineData pipelineData = channel.attr(PipelineAttributes.<IPipelineData>pipelineData()).get();
 		if (pipelineData != null && pipelineData.isCompressionDisable()) {
-			ctx.markCompressionDisable(true);
+			if (ctx != null) {
+				ctx.markCompressionDisable(true);
+			} else {
+				PaperModernUnsafe.injectCompressionDisable(channel);
+			}
 		}
 	}
 
 	@EventHandler(priority = EventPriority.LOW)
 	public void onPlayerPostLoginEvent(PlayerLoginPostEvent evt) {
 		Player player = evt.getPlayer();
-		plugin.forEachChannel((ch) -> {
-			BukkitUnsafe.addPlayerChannel(player, ch);
-		});
+		BukkitPlayer.PreJoinState preJoin = (BukkitPlayer.PreJoinState) PlayerPostLoginInjector.getPreJoinState(evt);
+		if (preJoin == null) {
+			plugin.forEachChannel((ch) -> {
+				BukkitUnsafe.addPlayerChannel(player, ch);
+			});
+		}
 		Channel channel = evt.netty().getChannel();
 		IPipelineData pipelineData = channel.attr(PipelineAttributes.<IPipelineData>pipelineData()).getAndSet(null);
 		evt.registerIntent(plugin);
 		awaitPlayState(pipelineData, () -> {
 			PlayerPostLoginInjector.setPlayState(evt);
 			try {
-				plugin.initializePlayer(player, channel, pipelineData, (b) -> {
+				plugin.initializePlayer(player, channel, pipelineData, preJoin, (b) -> {
 					if (b != Boolean.TRUE) {
 						if (b != null) {
 							evt.setKickMessage((BaseComponent) b);

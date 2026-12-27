@@ -282,7 +282,7 @@ public class PlayerPostLoginInjector {
 						if (setHandlerMethod.equals(meth)) {
 							if (args[0].getClass().getSimpleName().equals("LoginListener")) {
 								meth.invoke(netManager, args);
-								fireEventLoginInit(channel);
+								fireEventLoginInit(plugin, channel);
 								args[0] = wrapLoginListener(getHandlerMethod.invoke(netManager), ctx);
 								meth.invoke(netManager, args);
 								return null;
@@ -600,18 +600,33 @@ public class PlayerPostLoginInjector {
 		entityPlayers.put(marker, event.getPlayer());
 	}
 
-	private void fireEventLoginInit(Channel channel) {
+	public static void fireEventLoginInit(PlatformPluginBukkit plugin, Channel channel) {
 		plugin.getServer().getPluginManager().callEvent(new PlayerLoginInitEventImpl(channel));
 	}
 
 	private void fireEventLoginPostAsync(Player player, LoginEventContext ctx, Consumer<PlayerLoginPostEvent> callback) {
-		PlayerLoginPostEventImpl evt = new PlayerLoginPostEventImpl(player, ctx, callback);
+		fireEventLoginPost(plugin, new PlayerLoginPostEventImpl(player, ctx, ctx.channel, null, callback));
+	}
+
+	public static void fireEventLoginPost(PlatformPluginBukkit plugin, Player player, Channel channel,
+			Object preJoinState, Consumer<PlayerLoginPostEvent> callback) {
+		fireEventLoginPost(plugin, new PlayerLoginPostEventImpl(player, null, channel, preJoinState, callback));
+	}
+
+	private static void fireEventLoginPost(PlatformPluginBukkit plugin, PlayerLoginPostEventImpl evt) {
 		plugin.getServer().getPluginManager().callEvent(evt);
 		evt.complete();
 	}
 
 	public static void setPlayState(PlayerLoginPostEvent evt) {
-		((PlayerLoginPostEventImpl) evt).ctx.clientPlayState = true;
+		LoginEventContext ctx = ((PlayerLoginPostEventImpl) evt).ctx;
+		if (ctx != null) {
+			ctx.clientPlayState = true;
+		}
+	}
+
+	public static Object getPreJoinState(PlayerLoginPostEvent evt) {
+		return ((PlayerLoginPostEventImpl) evt).preJoinState;
 	}
 
 }
