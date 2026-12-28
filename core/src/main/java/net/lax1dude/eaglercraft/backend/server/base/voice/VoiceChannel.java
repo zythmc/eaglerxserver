@@ -110,16 +110,16 @@ class VoiceChannel<PlayerObject> implements IVoiceChannel {
 			if (!mgr.ratelimitCon()) {
 				return;
 			}
-			boolean empty = connectedPlayers.isEmpty();
 			if (connectedPlayers.putIfAbsent(selfUUID, this) != null) {
 				return;
 			}
 			mgr.onStateChanged(EnumVoiceState.ENABLED);
-			if (empty) {
-				return;
-			}
+			// Must be checked after adding self, two players can connect at the same time
 			Object[] allPlayers = connectedPlayers.values().toArray();
 			int len = allPlayers.length;
+			if (len <= 1) {
+				return;
+			}
 			SPacketVoiceSignalGlobalEAG.UserData[] userDatas = new SPacketVoiceSignalGlobalEAG.UserData[len];
 			for (int i = 0; i < len; ++i) {
 				Context ctx = (Context) allPlayers[i];
@@ -205,22 +205,20 @@ class VoiceChannel<PlayerObject> implements IVoiceChannel {
 			}
 			Context other = connectedPlayers.get(player);
 			if (other != null && other != this) {
-				IVoiceState newState = null;
-				synchronized (other) {
-					IVoiceState otherState = other.checkState(this);
-					if (otherState == ESTABLISHED) {
-						return;
-					} else if (otherState != null) {
-						newState = ESTABLISHED;
-						other.put(this, newState);
-					}
-				}
-				synchronized (this) {
-					if (newState == null) {
-						putRequest(other);
-						return;
-					} else {
-						put(other, newState);
+				// Both players can request each other at the same time, so both have to be locked,
+				// always in the same order to avoid a deadlock
+				boolean order = selfUUID.compareTo(player) < 0;
+				synchronized (order ? this : other) {
+					synchronized (order ? other : this) {
+						IVoiceState otherState = other.checkState(this);
+						if (otherState == ESTABLISHED) {
+							return;
+						} else if (otherState == null) {
+							putRequest(other);
+							return;
+						}
+						other.put(this, ESTABLISHED);
+						put(other, ESTABLISHED);
 					}
 				}
 				EaglerPlayerInstance<PlayerObject> otherPlayer = other.mgr.player;
