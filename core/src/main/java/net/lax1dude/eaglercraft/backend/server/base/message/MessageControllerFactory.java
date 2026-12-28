@@ -38,6 +38,12 @@ public class MessageControllerFactory {
 			return InjectedMessageController.injectEagler(protocol, handler,
 					instance.getPlatformPlayer().getChannel(), sendDelay, maxPackets);
 		} else {
+			if (server.getPlatform().isModernPluginChannelNamesOnly()
+					&& InjectedLegacyMessageController.isSupported(instance.getMinecraftProtocol())) {
+				return InjectedLegacyMessageController.inject(protocol, handler,
+						instance.getPlatformPlayer().getChannel(), instance.getMinecraftProtocol(),
+						protocol.ver == 4 ? sendDelay : 0, maxPackets);
+			}
 			boolean modernChannelNames = server.getPlatform().isModernPluginChannelNamesOnly()
 					|| instance.getMinecraftProtocol() > 340;
 			if (protocol.ver == 4 && sendDelay > 0) {

@@ -18,10 +18,12 @@ package net.lax1dude.eaglercraft.backend.server.base.message;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
+import io.netty.channel.ChannelHandler;
 import net.lax1dude.eaglercraft.backend.server.api.EnumPipelineEvent;
 import net.lax1dude.eaglercraft.backend.server.base.pipeline.BufferUtils;
 import net.lax1dude.eaglercraft.backend.server.base.pipeline.EaglerInjectedMessageHandler;
@@ -51,10 +53,29 @@ public class InjectedMessageController extends MessageController {
 			ServerMessageHandler handler, Channel channel, int defragSendDelay, int maxPackets) {
 		InjectedMessageController controller = new InjectedMessageController(protocol, handler, channel,
 				defragSendDelay, maxPackets);
-		channel.pipeline().addAfter(PipelineTransformer.HANDLER_FRAME_CODEC, PipelineTransformer.HANDLER_INJECTED,
-				new EaglerInjectedMessageHandler(controller));
+		if (!injectHandler(channel, new EaglerInjectedMessageHandler(controller))) {
+			return controller;
+		}
 		channel.pipeline().fireUserEventTriggered(EnumPipelineEvent.EAGLER_INJECTED_MESSAGE_CONTROLLER);
 		return controller;
+	}
+
+	/**
+	 * Returns false if the connection was closed, which removes all handlers. The
+	 * player still has to be initialized normally in that case, or else it won't be
+	 * cleaned up normally either.
+	 */
+	static boolean injectHandler(Channel channel, ChannelHandler handler) {
+		try {
+			channel.pipeline().addAfter(PipelineTransformer.HANDLER_FRAME_CODEC, PipelineTransformer.HANDLER_INJECTED,
+					handler);
+			return true;
+		} catch (NoSuchElementException ex) {
+			if (channel.isActive()) {
+				throw ex;
+			}
+			return false;
+		}
 	}
 
 	/**

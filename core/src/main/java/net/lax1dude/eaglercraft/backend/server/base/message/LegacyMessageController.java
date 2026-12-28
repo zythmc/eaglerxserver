@@ -203,7 +203,7 @@ public class LegacyMessageController extends MessageController {
 		if (modernChannelNames) {
 			chan = PlayerChannelHelper.mapModernName(chan);
 		}
-		player.getPlatformPlayer().sendDataClient(chan, data);
+		sendData(chan, data);
 	}
 
 	@Override
@@ -263,8 +263,7 @@ public class LegacyMessageController extends MessageController {
 				totalLen -= lastLen;
 			}
 			if (sendCount <= 1) {
-				player.getPlatformPlayer().sendDataClient(modernChannelNames ? MODERN_V4_CHANNEL : LEGACY_V4_CHANNEL,
-						buffer[start++]);
+				sendData(modernChannelNames ? MODERN_V4_CHANNEL : LEGACY_V4_CHANNEL, buffer[start++]);
 				continue;
 			}
 			byte[] toSend = new byte[1 + totalLen + GamePacketOutputBuffer.getVarIntSize(sendCount)];
@@ -277,9 +276,12 @@ public class LegacyMessageController extends MessageController {
 				BufferUtils.writeVarInt(sendBuffer, dat.length);
 				sendBuffer.writeBytes(dat);
 			}
-			player.getPlatformPlayer().sendDataClient(modernChannelNames ? MODERN_V4_CHANNEL : LEGACY_V4_CHANNEL,
-					toSend);
+			sendData(modernChannelNames ? MODERN_V4_CHANNEL : LEGACY_V4_CHANNEL, toSend);
 		}
+	}
+
+	protected void sendData(String channelName, byte[] data) {
+		((ServerMessageHandler) handler).eaglerHandle.getPlatformPlayer().sendDataClient(channelName, data);
 	}
 
 }

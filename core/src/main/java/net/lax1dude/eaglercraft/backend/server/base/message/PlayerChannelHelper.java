@@ -57,6 +57,10 @@ public class PlayerChannelHelper {
 		return playerChannelBuilder.build();
 	}
 
+	static boolean isEaglerChannel(String chan) {
+		return CHANNEL_MODERN_NAMES.containsKey(chan);
+	}
+
 	public static String mapModernName(String chan) {
 		String ret = CHANNEL_MODERN_NAMES.get(chan);
 		if (ret == null) {
