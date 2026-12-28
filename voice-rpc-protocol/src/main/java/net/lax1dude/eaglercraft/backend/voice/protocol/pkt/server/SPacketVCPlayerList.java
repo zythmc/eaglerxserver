@@ -70,7 +70,7 @@ public class SPacketVCPlayerList implements EaglerVCPacket {
 	@Override
 	public void writePacket(DataOutput buffer) throws IOException {
 		if (users == null || users.size() == 0) {
-			buffer.writeByte(0);
+			buffer.writeInt(0);
 		} else {
 			if (users instanceof RandomAccess) {
 				List<UserData> userList = (List<UserData>) users;

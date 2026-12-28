@@ -255,7 +255,7 @@ public class BasePlayerRPC<PlayerObject> extends BackendRPCMessageController imp
 			handlers2 = closeListeners.toArray();
 		}
 		player.getEaglerXBackendRPC().getScheduler().execute(() -> {
-			for (int i = 0; i < handlers.length; ++i) {
+			for (int i = 0; i < handlers2.length; ++i) {
 				IRPCCloseHandler handler = (IRPCCloseHandler) handlers2[i];
 				try {
 					handler.handleClosed();
