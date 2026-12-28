@@ -21,6 +21,7 @@ import java.lang.invoke.VarHandle;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -61,6 +62,10 @@ public class WebViewManager<PlayerObject> implements IWebViewManager<PlayerObjec
 
 	private IWebViewProvider<PlayerObject> provider = null;
 	private volatile String channelName = null;
+
+	// What the server itself opened, allowed regardless of the pause menu
+	private final Set<SHA1Sum> displayedBlobs = ConcurrentHashMap.newKeySet();
+	private volatile boolean displayedMessageAPI = false;
 
 	public WebViewManager(EaglerPlayerInstance<PlayerObject> player, WebViewService<PlayerObject> service) {
 		this.player = player;
@@ -213,6 +218,7 @@ public class WebViewManager<PlayerObject> implements IWebViewManager<PlayerObjec
 			throw new NullPointerException("url");
 		}
 		if (player.getEaglerProtocol().ver >= 5) {
+			handleDisplayPerms(permissions);
 			player.sendEaglerMessage(new SPacketDisplayWebViewURLV5EAG(
 					permissions != null ? EnumWebViewPerms.toBits(permissions) : 0, title, url));
 		} else {
@@ -229,10 +235,18 @@ public class WebViewManager<PlayerObject> implements IWebViewManager<PlayerObjec
 			throw new NullPointerException("hash");
 		}
 		if (player.getEaglerProtocol().ver >= 5) {
+			handleDisplayPerms(permissions);
+			displayedBlobs.add(hash);
 			player.sendEaglerMessage(new SPacketDisplayWebViewBlobV5EAG(
 					permissions != null ? EnumWebViewPerms.toBits(permissions) : 0, title, hash.asBytes()));
 		} else {
 			player.logger().warn("Attempted to display web view on an unsupported client");
+		}
+	}
+
+	private void handleDisplayPerms(Set<EnumWebViewPerms> permissions) {
+		if (permissions != null && permissions.contains(EnumWebViewPerms.MESSAGE_API)) {
+			displayedMessageAPI = true;
 		}
 	}
 
@@ -243,8 +257,8 @@ public class WebViewManager<PlayerObject> implements IWebViewManager<PlayerObjec
 			return;
 		}
 		IWebViewProvider<PlayerObject> provider = this.provider;
-		if (provider != null && provider.isRequestAllowed(this)) {
-			SHA1Sum sum = SHA1Sum.create(hash);
+		SHA1Sum sum = SHA1Sum.create(hash);
+		if (provider != null && (displayedBlobs.contains(sum) || provider.isRequestAllowed(this))) {
 			try {
 				provider.handleRequest(this, sum, (data) -> {
 					if (data != null) {
@@ -316,7 +330,7 @@ public class WebViewManager<PlayerObject> implements IWebViewManager<PlayerObjec
 		}
 		String nextChannel;
 		String prevChannel;
-		boolean allowed = open && isChannelAllowed();
+		boolean allowed = open && (displayedMessageAPI || isChannelAllowed());
 		for (;;) {
 			nextChannel = null;
 			prevChannel = (String) CHANNEL_NAME_HANDLE.getOpaque(this);
