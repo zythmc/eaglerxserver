@@ -39,6 +39,7 @@ public class VanillaInitializer {
 	private static final int STATE_STALLING = 2;
 	private static final int STATE_COMPLETE = 3;
 	private int connectionState = STATE_PRE;
+	private boolean earlyLogin = false;
 
 	public VanillaInitializer(EaglerXServer<?> server, NettyPipelineData pipelineData,
 			WebSocketEaglerInitialHandler inboundHandler) {
@@ -101,6 +102,21 @@ public class VanillaInitializer {
 
 	}
 
+	/**
+	 * Returns false if the login success packet was already received
+	 */
+	public boolean beginEarlyLogin() {
+		if (connectionState == STATE_SENT_LOGIN && !earlyLogin) {
+			earlyLogin = true;
+			return true;
+		}
+		return false;
+	}
+
+	public boolean isAwaitingLoginSuccess() {
+		return connectionState == STATE_SENT_LOGIN;
+	}
+
 	public void handleInbound(ChannelHandlerContext ctx, ByteBuf msg) {
 		try {
 			msg.markReaderIndex();
@@ -130,6 +146,10 @@ public class VanillaInitializer {
 					break;
 				case 0x02:
 					connectionState = STATE_STALLING;
+					if (earlyLogin) {
+						inboundHandler.handleLateLoginSuccess(ctx);
+						break;
+					}
 					// S02PacketLoginSuccess
 					UUID playerUUID;
 					String usernameStr;

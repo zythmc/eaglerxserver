@@ -16,6 +16,8 @@
 
 package net.lax1dude.eaglercraft.backend.server.adapter;
 
+import java.util.UUID;
+
 public interface IPipelineData {
 
 	boolean isEaglerPlayer();
@@ -23,5 +25,13 @@ public interface IPipelineData {
 	boolean isCompressionDisable();
 
 	void awaitPlayState(Runnable continueHandler);
+
+	/**
+	 * For platforms that only send the login success packet after awaitPlayState has
+	 * continued, completes as much of the Eagler handshake as possible without it.
+	 * Does nothing if the login success packet was already sent.
+	 */
+	default void beginEarlyLogin(String username, UUID uuid) {
+	}
 
 }

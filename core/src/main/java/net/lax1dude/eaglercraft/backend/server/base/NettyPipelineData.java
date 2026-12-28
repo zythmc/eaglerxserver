@@ -47,6 +47,8 @@ import net.lax1dude.eaglercraft.backend.server.api.IEaglerConnection;
 import net.lax1dude.eaglercraft.backend.server.api.IEaglerListenerInfo;
 import net.lax1dude.eaglercraft.backend.server.api.IEaglerLoginConnection;
 import net.lax1dude.eaglercraft.backend.server.api.IEaglerPendingConnection;
+import net.lax1dude.eaglercraft.backend.server.base.pipeline.PipelineTransformer;
+import net.lax1dude.eaglercraft.backend.server.base.pipeline.WebSocketEaglerInitialHandler;
 import net.lax1dude.eaglercraft.backend.server.api.INettyChannel;
 import net.lax1dude.eaglercraft.backend.server.api.attribute.IAttributeKey;
 import net.lax1dude.eaglercraft.backend.server.api.rewind.IEaglerXRewindProtocol;
@@ -422,6 +424,24 @@ public class NettyPipelineData extends IIdentifiedConnection.Base
 		Runnable runnable = (Runnable) PLAY_STATE_REACHED_HANDLE.getAndSet(this, REACHED);
 		if (runnable != null) {
 			runnable.run();
+		}
+	}
+
+	@Override
+	public void beginEarlyLogin(String username, UUID uuid) {
+		if (listenerInfo != null) {
+			if (channel.eventLoop().inEventLoop()) {
+				beginEarlyLogin0(username, uuid);
+			} else {
+				channel.eventLoop().execute(() -> beginEarlyLogin0(username, uuid));
+			}
+		}
+	}
+
+	private void beginEarlyLogin0(String username, UUID uuid) {
+		ChannelHandlerContext ctx = channel.pipeline().context(PipelineTransformer.HANDLER_HANDSHAKE);
+		if (ctx != null && ctx.handler() instanceof WebSocketEaglerInitialHandler handler) {
+			handler.beginEarlyLogin(ctx, username, uuid);
 		}
 	}
 

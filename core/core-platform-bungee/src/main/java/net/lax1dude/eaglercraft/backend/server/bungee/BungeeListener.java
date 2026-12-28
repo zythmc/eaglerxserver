@@ -130,6 +130,10 @@ public class BungeeListener implements Listener {
 				throw new RuntimeException("Uncaught exception", ex);
 			}
 		});
+		if (pipelineData != null && player.getPendingConnection().getVersion() >= 764) {
+			// Since 1.20.2 the login success packet is not sent until after this event
+			pipelineData.beginEarlyLogin(player.getName(), BungeeUnsafe.getRewriteId(player.getPendingConnection()));
+		}
 	}
 
 	private static void awaitPlayState(IPipelineData conn, Runnable cont) {
@@ -145,13 +149,23 @@ public class BungeeListener implements Listener {
 		plugin.dropPlayer(event.getPlayer());
 	}
 
+	// For 1.20.2+ clients ServerSwitchEvent is fired when the configuration phase
+	// begins, and ServerConnectedEvent once the player has actually joined the server.
+	// For older clients ServerConnectedEvent is fired first, and the player has joined
+	// once ServerSwitchEvent is fired.
+
 	@EventHandler(priority = EventPriority.HIGHEST)
 	public void onServerConnectedEvent(ServerConnectedEvent event) {
 		ProxiedPlayer playerIn = event.getPlayer();
 		BungeePlayer player = (BungeePlayer) plugin.getPlayer(playerIn);
 		if (player != null) {
-			player.server = null;
-			plugin.handleServerPreConnect(player);
+			if (playerIn.getServer() == event.getServer()) {
+				handleServerPostConnect(playerIn, player);
+			} else {
+				player.preConnected = true;
+				player.server = null;
+				plugin.handleServerPreConnect(player);
+			}
 		}
 	}
 
@@ -160,21 +174,35 @@ public class BungeeListener implements Listener {
 		ProxiedPlayer playerIn = event.getPlayer();
 		BungeePlayer player = (BungeePlayer) plugin.getPlayer(playerIn);
 		if (player != null) {
-			ServerInfo info = playerIn.getServer().getInfo();
-			IPlatformServer<ProxiedPlayer> server = plugin.registeredServers.get(info.getName());
-			if (server == null) {
-				server = new BungeeServer(plugin, info, false);
+			if (player.preConnected) {
+				player.preConnected = false;
+				handleServerPostConnect(playerIn, player);
+			} else {
+				player.server = null;
+				plugin.handleServerPreConnect(player);
 			}
-			player.server = server;
-			plugin.handleServerPostConnect(player, server);
 		}
+	}
+
+	private void handleServerPostConnect(ProxiedPlayer playerIn, BungeePlayer player) {
+		ServerInfo info = playerIn.getServer().getInfo();
+		IPlatformServer<ProxiedPlayer> server = plugin.registeredServers.get(info.getName());
+		if (server == null) {
+			server = new BungeeServer(plugin, info, false);
+		}
+		player.server = server;
+		plugin.handleServerPostConnect(player, server);
 	}
 
 	@EventHandler(priority = EventPriority.HIGHEST)
 	public void onServerDisconnectedEvent(ServerDisconnectEvent event) {
-		IPlatformPlayer<ProxiedPlayer> player = plugin.getPlayer(event.getPlayer());
+		BungeePlayer player = (BungeePlayer) plugin.getPlayer(event.getPlayer());
 		if (player != null) {
-			((BungeePlayer) player).server = null;
+			// Can also be the previous server, after the player has already switched
+			Server current = event.getPlayer().getServer();
+			if (current == null || current.getInfo() == event.getTarget()) {
+				player.server = null;
+			}
 		}
 	}
 

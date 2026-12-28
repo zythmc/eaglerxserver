@@ -36,6 +36,7 @@ class BungeePlayer implements IPlatformPlayer<ProxiedPlayer> {
 	private final ProxiedPlayer player;
 	Object attachment;
 	IPlatformServer<ProxiedPlayer> server;
+	boolean preConnected;
 
 	BungeePlayer(ProxiedPlayer player) {
 		this.player = player;

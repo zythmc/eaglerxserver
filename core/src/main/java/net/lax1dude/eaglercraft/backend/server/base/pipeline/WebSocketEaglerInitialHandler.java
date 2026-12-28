@@ -17,6 +17,7 @@
 package net.lax1dude.eaglercraft.backend.server.base.pipeline;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -30,6 +31,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandler;
 import io.netty.channel.ChannelOutboundHandler;
 import io.netty.channel.ChannelPipeline;
+import io.netty.channel.ChannelPromise;
 import io.netty.handler.codec.MessageToMessageCodec;
 import net.lax1dude.eaglercraft.backend.server.api.EnumPipelineEvent;
 import net.lax1dude.eaglercraft.backend.server.api.rewind.IEaglerXRewindProtocol;
@@ -45,6 +47,7 @@ import net.lax1dude.eaglercraft.backend.server.base.handshake.HandshakerV3;
 import net.lax1dude.eaglercraft.backend.server.base.handshake.HandshakerV4;
 import net.lax1dude.eaglercraft.backend.server.base.handshake.HandshakerV5;
 import net.lax1dude.eaglercraft.backend.server.base.handshake.VanillaInitializer;
+import net.lax1dude.eaglercraft.backend.server.base.message.InjectedMessage;
 import net.lax1dude.eaglercraft.backend.server.base.message.RewindMessageInjector;
 import net.lax1dude.eaglercraft.backend.server.util.Util;
 
@@ -98,6 +101,8 @@ public class WebSocketEaglerInitialHandler extends MessageToMessageCodec<ByteBuf
 	private VanillaInitializer vanillaInitializer;
 	public boolean terminated;
 	public boolean canSendV3Kick;
+	private boolean awaitingLoginSuccess;
+	private List<Object> heldMessages;
 
 	public WebSocketEaglerInitialHandler(EaglerXServer<?> server, NettyPipelineData pipelineData) {
 		this.server = server;
@@ -634,12 +639,60 @@ public class WebSocketEaglerInitialHandler extends MessageToMessageCodec<ByteBuf
 		}
 	}
 
+	/**
+	 * BungeeCord does not send the login success packet to 1.20.2+ clients until it
+	 * has connected them to a server, which is after the player is initialized
+	 */
+	public void beginEarlyLogin(ChannelHandlerContext ctx, String acceptedUsername, UUID acceptedUUID) {
+		if (!terminated && ctx.channel().isActive() && vanillaInitializer != null
+				&& vanillaInitializer.beginEarlyLogin()) {
+			handleBackendHandshakeSuccess(ctx, acceptedUsername, acceptedUUID);
+		}
+	}
+
+	public void handleLateLoginSuccess(ChannelHandlerContext ctx) {
+		if (awaitingLoginSuccess) {
+			// Not right now, the server is still in the middle of writing the packet
+			ctx.executor().execute(() -> {
+				if (awaitingLoginSuccess && !terminated && !ctx.isRemoved() && ctx.channel().isActive()) {
+					awaitingLoginSuccess = false;
+					completeLogin(ctx);
+				}
+			});
+		}
+	}
+
+	@Override
+	public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
+		if (awaitingLoginSuccess && msg instanceof InjectedMessage) {
+			// The client can't receive these until the handshake is finished
+			if (!terminated) {
+				if (heldMessages == null) {
+					heldMessages = new ArrayList<>();
+				}
+				heldMessages.add(msg);
+			}
+			promise.trySuccess();
+		} else {
+			super.write(ctx, msg, promise);
+		}
+	}
+
 	public void handleBackendHandshakeSuccess(ChannelHandlerContext ctx, String acceptedUsername, UUID acceptedUUID) {
 		handshaker.handleBackendHandshakeSuccess(ctx, acceptedUsername, acceptedUUID);
 	}
 
 	public void enterPlayState(ChannelHandlerContext ctx) {
 		pipelineData.cancelLoginTimeoutHelper();
+		if (vanillaInitializer.isAwaitingLoginSuccess()) {
+			awaitingLoginSuccess = true;
+			pipelineData.signalPlayState();
+		} else {
+			completeLogin(ctx);
+		}
+	}
+
+	private void completeLogin(ChannelHandlerContext ctx) {
 		handshaker.finish(ctx);
 		ChannelPipeline pipeline = ctx.pipeline();
 		pipeline.fireUserEventTriggered(EnumPipelineEvent.EAGLER_HANDSHAKE_COMPLETE);
@@ -651,6 +704,13 @@ public class WebSocketEaglerInitialHandler extends MessageToMessageCodec<ByteBuf
 			} finally {
 				ackBuf.release();
 			}
+		}
+		if (heldMessages != null) {
+			for (Object msg : heldMessages) {
+				ctx.write(msg);
+			}
+			heldMessages = null;
+			ctx.flush();
 		}
 		vanillaInitializer.flushBufferedPackets(ctx);
 		pipeline.remove(PipelineTransformer.HANDLER_HANDSHAKE);

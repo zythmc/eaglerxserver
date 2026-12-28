@@ -26,6 +26,7 @@ import java.util.Collection;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -55,6 +56,7 @@ public class BungeeUnsafe {
 
 	private static final Class<?> class_InitialHandler;
 	private static final Method method_InitialHandler_getBrandMessage;
+	private static final Method method_InitialHandler_getRewriteId;
 	private static final Field field_InitialHandler_loginProfile;
 	private static final Field field_InitialHandler_ch;
 	private static final Class<?> class_ChannelWrapper;
@@ -90,6 +92,12 @@ public class BungeeUnsafe {
 		try {
 			class_InitialHandler = Class.forName("net.md_5.bungee.connection.InitialHandler");
 			method_InitialHandler_getBrandMessage = class_InitialHandler.getMethod("getBrandMessage");
+			Method getRewriteId = null;
+			try {
+				getRewriteId = class_InitialHandler.getMethod("getRewriteId");
+			} catch (NoSuchMethodException ex) {
+			}
+			method_InitialHandler_getRewriteId = getRewriteId;
 			field_InitialHandler_loginProfile = class_InitialHandler.getDeclaredField("loginProfile");
 			field_InitialHandler_loginProfile.setAccessible(true);
 			field_InitialHandler_ch = class_InitialHandler.getDeclaredField("ch");
@@ -159,6 +167,25 @@ public class BungeeUnsafe {
 		} else {
 			return null;
 		}
+	}
+
+	/**
+	 * The UUID that BungeeCord tells the client, which isn't the player's real UUID
+	 * when IP forwarding is disabled
+	 */
+	public static UUID getRewriteId(PendingConnection pendingConnection) {
+		if (method_InitialHandler_getRewriteId != null
+				&& class_InitialHandler.isAssignableFrom(pendingConnection.getClass())) {
+			try {
+				UUID ret = (UUID) method_InitialHandler_getRewriteId.invoke(pendingConnection);
+				if (ret != null) {
+					return ret;
+				}
+			} catch (ReflectiveOperationException ex) {
+				throw Util.propagateReflectThrowable(ex);
+			}
+		}
+		return pendingConnection.getUniqueId();
 	}
 
 	public static Channel getInitialHandlerChannel(PendingConnection pendingConnection) {
@@ -233,6 +260,14 @@ public class BungeeUnsafe {
 						@Override
 						public void setCompressionThreshold(int compressionThreshold) {
 							// FUCK YOU!!!
+						}
+
+						// Used instead for 26.4+ clients, does not exist on older versions
+						public void setOutboundCompressionThreshold(int compressionThreshold) {
+						}
+
+						// Used instead for 26.4+ clients, does not exist on older versions
+						public void setInboundCompression(boolean compression) {
 						}
 					};
 					newCh.setRemoteAddress(ch.getRemoteAddress());
