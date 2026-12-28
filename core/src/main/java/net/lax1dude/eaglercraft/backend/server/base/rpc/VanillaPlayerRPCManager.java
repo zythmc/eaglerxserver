@@ -55,7 +55,7 @@ public class VanillaPlayerRPCManager<PlayerObject> extends BasePlayerRPCManager<
 
 	@Override
 	protected void sendReadyMessage() {
-		player.getPlatformPlayer().sendDataBackend(service.getReadyChannel(), READY_DATA);
+		player.getPlatformPlayer().sendDataBackend(service.getReadyChannel(player), READY_DATA);
 	}
 
 }

@@ -32,13 +32,11 @@ import net.lax1dude.eaglercraft.backend.server.base.rpc.BackendChannelHelper;
 public class VoiceServiceRemote<PlayerObject> implements IVoiceServiceImpl<PlayerObject> {
 
 	private final EaglerXServer<PlayerObject> server;
-	private final String rpcChannel;
 	private Collection<ICEServerEntry> iceServers;
 	private String[] iceServersStr;
 
 	public VoiceServiceRemote(EaglerXServer<PlayerObject> server) {
 		this.server = server;
-		this.rpcChannel = BackendChannelHelper.getRPCVoiceChannel(server);
 	}
 
 	@Override
@@ -46,8 +44,8 @@ public class VoiceServiceRemote<PlayerObject> implements IVoiceServiceImpl<Playe
 		return server;
 	}
 
-	String getRPCChannel() {
-		return rpcChannel;
+	String getRPCChannel(EaglerPlayerInstance<PlayerObject> player) {
+		return BackendChannelHelper.getRPCVoiceChannel(server, player);
 	}
 
 	@Override

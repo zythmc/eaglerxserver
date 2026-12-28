@@ -59,7 +59,7 @@ public abstract class BasePlayerRPCManager<PlayerObject> {
 			handleException(e);
 			return;
 		}
-		getPlayer().getPlatformPlayer().sendDataBackend(service.getRPCChannel(), data);
+		getPlayer().getPlatformPlayer().sendDataBackend(service.getRPCChannel(getPlayer()), data);
 	}
 
 	public void sendRPCPacket(EaglerBackendRPCPacket packet) {
@@ -72,7 +72,7 @@ public abstract class BasePlayerRPCManager<PlayerObject> {
 				handleException(e);
 				return;
 			}
-			getPlayer().getPlatformPlayer().sendDataBackend(service.getRPCChannel(), data);
+			getPlayer().getPlatformPlayer().sendDataBackend(service.getRPCChannel(getPlayer()), data);
 		}
 	}
 

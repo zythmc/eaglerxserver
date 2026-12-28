@@ -25,14 +25,10 @@ import net.lax1dude.eaglercraft.backend.server.base.EaglerXServer;
 public class BackendRPCService<PlayerObject> {
 
 	private final EaglerXServer<PlayerObject> server;
-	private final String rpcChannel;
-	private final String readyChannel;
 	final SerializationContext handshakeCtx;
 
 	public BackendRPCService(EaglerXServer<PlayerObject> server) {
 		this.server = server;
-		this.rpcChannel = BackendChannelHelper.getRPCChannel(server);
-		this.readyChannel = BackendChannelHelper.getReadyChannel(server);
 		this.handshakeCtx = new SerializationContext(EaglerBackendRPCProtocol.INIT) {
 			@Override
 			protected IPlatformLogger logger() {
@@ -51,12 +47,12 @@ public class BackendRPCService<PlayerObject> {
 		return new EaglerPlayerRPCManager<>(this, player);
 	}
 
-	public String getRPCChannel() {
-		return rpcChannel;
+	public String getRPCChannel(BasePlayerInstance<PlayerObject> player) {
+		return BackendChannelHelper.getRPCChannel(server, player);
 	}
 
-	public String getReadyChannel() {
-		return readyChannel;
+	public String getReadyChannel(BasePlayerInstance<PlayerObject> player) {
+		return BackendChannelHelper.getReadyChannel(server, player);
 	}
 
 }

@@ -62,7 +62,7 @@ public class EaglerPlayerRPCManager<PlayerObject> extends BasePlayerRPCManager<P
 	@Override
 	protected void sendReadyMessage() {
 		int renderDistance = player.getEaglerXServer().getConfig().getSettings().getEaglerPlayersViewDistance();
-		player.getPlatformPlayer().sendDataBackend(service.getReadyChannel(),
+		player.getPlatformPlayer().sendDataBackend(service.getReadyChannel(player),
 				new byte[] { (byte) 1, (byte) renderDistance });
 	}
 }

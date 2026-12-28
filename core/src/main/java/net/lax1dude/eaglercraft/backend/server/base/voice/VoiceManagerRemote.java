@@ -214,7 +214,7 @@ public class VoiceManagerRemote<PlayerObject> extends SerializationContext imple
 			handleException(e);
 			return;
 		}
-		player.getPlatformPlayer().sendDataBackend(voice.getRPCChannel(), pkt);
+		player.getPlatformPlayer().sendDataBackend(voice.getRPCChannel(player), pkt);
 	}
 
 	@Override

@@ -65,20 +65,23 @@ public class BackendChannelHelper {
 		return backendChannelBuilder.build();
 	}
 
-	public static String getRPCChannel(EaglerXServer<?> server) {
-		return server.getConfig().getSettings().isUseModernizedChannelNames()
-				? EaglerBackendRPCProtocol.CHANNEL_NAME_MODERN
+	private static boolean isModernChannelNames(EaglerXServer<?> server, BasePlayerInstance<?> player) {
+		// Minecraft 1.13+ connections can not use the legacy names, the backend would kick the player
+		return server.getConfig().getSettings().isUseModernizedChannelNames() || player.getMinecraftProtocol() >= 393;
+	}
+
+	public static String getRPCChannel(EaglerXServer<?> server, BasePlayerInstance<?> player) {
+		return isModernChannelNames(server, player) ? EaglerBackendRPCProtocol.CHANNEL_NAME_MODERN
 				: EaglerBackendRPCProtocol.CHANNEL_NAME;
 	}
 
-	public static String getReadyChannel(EaglerXServer<?> server) {
-		return server.getConfig().getSettings().isUseModernizedChannelNames()
-				? EaglerBackendRPCProtocol.CHANNEL_NAME_READY_MODERN
+	public static String getReadyChannel(EaglerXServer<?> server, BasePlayerInstance<?> player) {
+		return isModernChannelNames(server, player) ? EaglerBackendRPCProtocol.CHANNEL_NAME_READY_MODERN
 				: EaglerBackendRPCProtocol.CHANNEL_NAME_READY;
 	}
 
-	public static String getRPCVoiceChannel(EaglerXServer<?> server) {
-		return server.getConfig().getSettings().isUseModernizedChannelNames() ? EaglerVCProtocol.CHANNEL_NAME_MODERN
+	public static String getRPCVoiceChannel(EaglerXServer<?> server, BasePlayerInstance<?> player) {
+		return isModernChannelNames(server, player) ? EaglerVCProtocol.CHANNEL_NAME_MODERN
 				: EaglerVCProtocol.CHANNEL_NAME;
 	}
 
