@@ -21,6 +21,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.SocketAddress;
 import java.util.Collection;
+import java.util.OptionalInt;
 
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
@@ -50,6 +51,8 @@ class PaperModernUnsafe {
 	private static final Field field_Connection_address;
 	private static final Field field_Connection_protocolVersion;
 	private static final Field field_Connection_savedPlayer;
+	private static final Method method_Connection_getPacketListener;
+	private static final Field field_LoginPacketListener_requestedCompressionThreshold;
 	private static final Method method_ServerPlayer_getBukkitEntity;
 	private static final Method method_ConfigurationConnection_channels;
 	private static final Method method_EventLoopGroupHolder_remote;
@@ -71,6 +74,17 @@ class PaperModernUnsafe {
 				field_Connection_address = connection.getField("address");
 				field_Connection_protocolVersion = connection.getField("protocolVersion");
 				field_Connection_savedPlayer = connection.getField("savedPlayerForLegacyEvents");
+				method_Connection_getPacketListener = connection.getMethod("getPacketListener");
+				Field threshold;
+				try {
+					threshold = Class.forName("net.minecraft.server.network.ServerLoginPacketListenerImpl")
+							.getDeclaredField("requestedCompressionThreshold");
+					threshold.setAccessible(true);
+				} catch (NoSuchFieldException ex) {
+					// Older than 26.4
+					threshold = null;
+				}
+				field_LoginPacketListener_requestedCompressionThreshold = threshold;
 				method_ServerPlayer_getBukkitEntity = Class.forName("net.minecraft.world.entity.Entity")
 						.getMethod("getBukkitEntity");
 				method_ConfigurationConnection_channels = Class
@@ -92,6 +106,8 @@ class PaperModernUnsafe {
 			field_Connection_address = null;
 			field_Connection_protocolVersion = null;
 			field_Connection_savedPlayer = null;
+			method_Connection_getPacketListener = null;
+			field_LoginPacketListener_requestedCompressionThreshold = null;
 			method_ServerPlayer_getBukkitEntity = null;
 			method_ConfigurationConnection_channels = null;
 			method_EventLoopGroupHolder_remote = null;
@@ -207,11 +223,24 @@ class PaperModernUnsafe {
 
 	/**
 	 * WebSocket connections have their own compression, so keep the server from
-	 * installing the vanilla one. The server looks up the vanilla frame codecs by
-	 * name to do that, but they are not in the pipeline of an Eaglercraft player.
+	 * installing the vanilla one. Must be called before the login is accepted.
 	 */
 	static void injectCompressionDisable(Channel channel) {
 		ChannelPipeline pipeline = channel.pipeline();
+		if (field_LoginPacketListener_requestedCompressionThreshold != null) {
+			// Since 26.4 the client is told what to enable by the login finished packet,
+			// ViaBackwards acts on that by itself for older clients
+			try {
+				field_LoginPacketListener_requestedCompressionThreshold.set(
+						method_Connection_getPacketListener.invoke(pipeline.get("packet_handler")),
+						OptionalInt.empty());
+			} catch (ReflectiveOperationException ex) {
+				throw Util.propagateReflectThrowable(ex);
+			}
+			return;
+		}
+		// The server looks up the vanilla frame codecs by name to install compression, but
+		// they are not in the pipeline of an Eaglercraft player
 		if (pipeline.get("splitter") == null && pipeline.get("prepender") == null) {
 			pipeline.addFirst("prepender", new ChannelHandlerAdapter() {
 			});
