@@ -37,7 +37,12 @@ class BukkitListener implements Listener {
 
 	@EventHandler(priority = EventPriority.LOWEST)
 	public void onPlayerLoginEvent(PlayerLoginEvent evt) {
-		plugin.initializePlayer(evt.getPlayer());
+		plugin.loginPlayer(evt.getPlayer());
+	}
+
+	@EventHandler(priority = EventPriority.LOWEST)
+	public void onPlayerJoinEventEarly(PlayerJoinEvent evt) {
+		plugin.ensurePlayer(evt.getPlayer());
 	}
 
 	@EventHandler

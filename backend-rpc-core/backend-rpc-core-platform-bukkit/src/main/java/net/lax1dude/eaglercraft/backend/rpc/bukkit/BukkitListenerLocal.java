@@ -34,6 +34,7 @@ class BukkitListenerLocal implements Listener {
 
 	@EventHandler
 	public void onInitializePlayer(EaglercraftInitializePlayerEvent evt) {
+		plugin.ensurePlayer(evt.getPlayer().getPlayerObject());
 		if (plugin.initializePlayerHandler != null) {
 			plugin.initializePlayerHandler.accept(evt);
 		}

@@ -143,14 +143,14 @@ public class BungeeComponentHelper implements IPlatformComponentHelper {
 		List<BaseComponent> extra = component.getExtra();
 		if (extra != null) {
 			for (int i = 0, l = extra.size(); i < l; ++i) {
-				setLegacyHover(extra.get(0), legacy);
+				setLegacyHover(extra.get(i), legacy);
 			}
 		}
 		if (component instanceof TranslatableComponent cmp) {
 			List<BaseComponent> with = cmp.getWith();
 			if (with != null) {
 				for (int i = 0, l = with.size(); i < l; ++i) {
-					setLegacyHover(with.get(0), legacy);
+					setLegacyHover(with.get(i), legacy);
 				}
 			}
 		}

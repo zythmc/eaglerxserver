@@ -92,14 +92,14 @@ class BukkitComponentHelper implements IPlatformComponentHelper {
 		List<BaseComponent> extra = component.getExtra();
 		if (extra != null) {
 			for (int i = 0, l = extra.size(); i < l; ++i) {
-				setLegacyHover(extra.get(0), legacy);
+				setLegacyHover(extra.get(i), legacy);
 			}
 		}
 		if (component instanceof TranslatableComponent c2) {
 			List<BaseComponent> with = c2.getWith();
 			if (with != null) {
 				for (int i = 0, l = with.size(); i < l; ++i) {
-					setLegacyHover(with.get(0), legacy);
+					setLegacyHover(with.get(i), legacy);
 				}
 			}
 		}
@@ -137,7 +137,7 @@ class BukkitComponentHelper implements IPlatformComponentHelper {
 
 	@Override
 	public Object parseModernJSON(String json) throws IllegalArgumentException {
-		return parseModernJSON(json);
+		return parseGenericJSON(json);
 	}
 
 }

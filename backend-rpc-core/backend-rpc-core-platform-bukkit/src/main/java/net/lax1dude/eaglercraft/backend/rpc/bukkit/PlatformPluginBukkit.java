@@ -301,7 +301,31 @@ public class PlatformPluginBukkit extends JavaPlugin implements IPlatform<Player
 		return componentHelper;
 	}
 
-	void initializePlayer(Player player) {
+	void loginPlayer(Player player) {
+		BukkitPlayer existing = playerInstanceMap.get(player);
+		if (existing != null) {
+			if (existing.isConnected()) {
+				// Since 1.20.2 the previous session is only kicked after PlayerLoginEvent, wait
+				// for it to be dropped and let ensurePlayer initialize this one
+				return;
+			}
+			// Leftover from a login that was denied
+			dropPlayer(player);
+		}
+		initializePlayer(player);
+	}
+
+	void ensurePlayer(Player player) {
+		BukkitPlayer existing = playerInstanceMap.get(player);
+		if (existing == null || existing.getPlayerObject() != player) {
+			if (existing != null) {
+				dropPlayer(player);
+			}
+			initializePlayer(player);
+		}
+	}
+
+	private void initializePlayer(Player player) {
 		BukkitPlayer p = new BukkitPlayer(this, player);
 		playerInitializer.initializePlayer(new IPlatformPlayerInitializer<Object, Player>() {
 			@Override
