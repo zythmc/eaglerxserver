@@ -9,9 +9,13 @@ a.k.a. "EaglerXServer"
 
 **Delete EaglercraftXBungee and EaglercraftXVelocity today!**
 
+> [!NOTE]
+> This fork adds support for Minecraft 26.2 to 26.4.1, see [UPDATE.md](/UPDATE.md) for everything that changed.
+
 ## Key Features
 
 - **EaglercraftX 1.8, Eaglercraft 1.12.2, and Eaglercraft 1.5.2 clients are supported**
+- **Eaglercraft 26.2 and 26.4 clients are supported, on Paper 26.2 or newer and through BungeeCord or Velocity**
 - **Install on Spigot, BungeeCord, or Velocity from only a single JAR file**
 - **Access dozens of exclusive Eaglercraft features through a cross-platform API**
 - **Install packet translator modules for legacy protocol versions (1.5, 1.6, beta, etc)**
@@ -22,7 +26,7 @@ a.k.a. "EaglerXServer"
 
 **If you lack the motivation to figure this out yourself, you can get started quickly by downloading a complete Paper 1.12.2 Eaglercraft server distribution from [https://github.com/Eaglercraft-Templates/Eaglercraft-Server-Paper](https://github.com/Eaglercraft-Templates/Eaglercraft-Server-Paper) that supports EaglercraftX 1.8, Eaglercraft 1.12.2, and Eaglercraft 1.5.2 clients all from a single server.**
 
-Please see the [Releases](https://github.com/lax1dude/eaglerxserver/releases) tab to get the latest stable binaries, the available files are:
+Please see the [Releases](https://github.com/lax1dude/eaglerxserver/releases) tab to get the latest stable binaries of the original project. They do not include the 26.x support from this fork, to get that, run `build_all.sh` (or `build_all.bat` on Windows) to compile the JARs yourself. The available files are:
 
 - **EaglerXServer** - The core EaglercraftXServer plugin for Spigot, BungeeCord, and Velocity
 - **EaglerXRewind** - Add support for Eaglercraft 1.5.2 by translating the packets to 1.8 like ViaVersion
@@ -35,9 +39,9 @@ Please see the [Releases](https://github.com/lax1dude/eaglerxserver/releases) ta
 ## Installation
 
 > [!IMPORTANT]
-> EaglerXServer works best when installed on a reverse proxy (BungeeCord, Velocity), you can also install the plugin on your Bukkit/Spigot/Paper server, but we do not currently maintain Bukkit plugin support for versions above 1.17
+> EaglerXServer works best when installed on a reverse proxy (BungeeCord, Velocity), you can also install the plugin on your Bukkit/Spigot/Paper server, but only 1.12.2 and older, and Paper 26.2 and newer, are recommended. The versions in between are not maintained
 
-**You must be using Java 17 or greater!**
+**You must be using Java 17 or greater!** Paper 26.x itself needs Java 25.
 
 To get started, place the EaglerXServer JAR in the "plugins" folder of your Spigot, BungeeCord, or Velocity server. In most cases you will also need to use ViaVersion, ViaBackwards, and ViaRewind to make your Spigot servers compatible with 1.8. If you would like to support 1.5, add the EaglerXRewind JAR to the "plugins" folder as well. Add EaglerMOTD for animated MOTDs and EaglerWeb if you want to host a website from your server.
 
@@ -48,6 +52,13 @@ Please keep in mind that on BungeeCord and Velocity you must edit the Eaglercraf
 **Velocity Note:** You may have issues if you attempt to use EaglercraftXServer with other plugins that also register plugin message event handlers, because Velocity's event bus will cause the plugin messages to be observed in an undefined order if an async handler is given higher priority than EaglercraftXServer.
 
 **xCord Note:** You will probably have issues if you attempt to install EaglercraftXServer on xCord (premium fork of BungeeCord) depending what additional xCord configuration options you enable. If you have issues, reset the xCord configuration files to their defaults, EaglercraftXServer has been confirmed to work (or at least connects) on xCord if you use the default configuration files.
+
+### Minecraft 26.x
+
+- Use Paper 26.2 or newer if you install the plugin directly on the server. It has been tested on 26.2, 26.4 and 26.4.1.
+- Eaglercraft 26.x clients can join a server of the same version directly. Older Eaglercraft clients need ViaVersion and ViaBackwards, plus ViaRewind for 1.8, and EaglerXRewind as well for 1.5.2.
+- If you use EaglerXBackendRPC with backend servers on 1.13 or newer, set `use_modernized_channel_names` to `true` in the EaglercraftXServer `settings.cfg` on the proxy.
+- Eaglercraft clients cannot join servers that are in online mode.
 
 ## Configuration
 
@@ -85,7 +96,7 @@ Add the following line to your Spigot plugin's Gradle `dependencies` block to us
 compileOnly "net.lax1dude.eaglercraft.backend:api-bukkit:1.1.0"
 ```
 
-The native Spigot version of the API is Paper 1.12.2, but it will also work with most other legacy versions of the Spigot API. Your project must be using at least Java 17, otherwise Gradle will probably pretend that it can't find the dependencies.
+The native Spigot version of the API is Paper 1.12.2, but it will also work with most other legacy versions of the Spigot API, and with Paper 26.2 and newer. Your project must be using at least Java 17, otherwise Gradle will probably pretend that it can't find the dependencies.
 
 Be sure to add `depend: [ EaglercraftXServer ]` to your `plugin.yml` or things will not work.
 
