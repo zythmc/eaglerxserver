@@ -26,8 +26,8 @@ import com.velocitypowered.api.event.connection.PluginMessageEvent.ForwardResult
 import com.velocitypowered.api.event.connection.PostLoginEvent;
 import com.velocitypowered.api.event.permission.PermissionsSetupEvent;
 import com.velocitypowered.api.event.player.GameProfileRequestEvent;
+import com.velocitypowered.api.event.player.ServerConnectedEvent;
 import com.velocitypowered.api.event.player.ServerPostConnectEvent;
-import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.event.proxy.ProxyPingEvent;
 import com.velocitypowered.api.event.query.ProxyQueryEvent;
 import com.velocitypowered.api.permission.PermissionSubject;
@@ -106,14 +106,14 @@ class VelocityListener {
 		plugin.dropPlayer(disconnectEvent.getPlayer());
 	}
 
+	// Not ServerPreConnectEvent, the connection can still fail after that and the player
+	// would stay on the current server
 	@Subscribe(priority = Short.MIN_VALUE, async = false)
-	public void onServerPreConnected(ServerPreConnectEvent connectEvent) {
-		if (connectEvent.getResult().isAllowed()) {
-			IPlatformPlayer<Player> platformPlayer = plugin.getPlayer(connectEvent.getPlayer());
-			if (platformPlayer != null) {
-				((VelocityPlayer) platformPlayer).server = null;
-				plugin.handleServerPreConnect(platformPlayer);
-			}
+	public void onServerConnected(ServerConnectedEvent connectEvent) {
+		IPlatformPlayer<Player> platformPlayer = plugin.getPlayer(connectEvent.getPlayer());
+		if (platformPlayer != null) {
+			((VelocityPlayer) platformPlayer).server = null;
+			plugin.handleServerPreConnect(platformPlayer);
 		}
 	}
 

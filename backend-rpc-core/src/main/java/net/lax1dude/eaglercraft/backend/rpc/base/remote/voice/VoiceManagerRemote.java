@@ -156,7 +156,7 @@ public class VoiceManagerRemote<PlayerObject> extends SerializationContext imple
 
 	void handleWorldChanged(String worldName) {
 		if (isManaged) {
-			setVoiceChannel0(DisabledChannel.INSTANCE);
+			// Don't disable voice in between, some clients can't resume a call after that
 			setVoiceChannel0(voice.getWorldVoiceChannel(worldName));
 			onStateChanged();
 		}

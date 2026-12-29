@@ -744,7 +744,8 @@ public class PlatformPluginBukkit extends JavaPlugin implements IPlatform<Player
 		if (p != null) {
 			IEaglerXServerJoinListener<Player> listener = serverJoinListener;
 			if (listener != null) {
-				listener.handlePreConnect(p);
+				// Not a real server switch, don't call handlePreConnect because it disables voice
+				// and some clients can't resume a call after that
 				listener.handlePostConnect(p, p.getServer());
 			}
 		}
